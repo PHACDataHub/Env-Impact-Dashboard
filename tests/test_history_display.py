@@ -35,12 +35,13 @@ def test_saved_history_uses_unique_display_columns(monkeypatch) -> None:
 
     assert len(displayed) == 1
     assert displayed[0].columns.is_unique
-    assert displayed[0].columns.tolist()[:5] == [
+    assert displayed[0].columns.tolist()[:3] == [
         "ID",
-        "Runtime",
-        "Endpoint",
+        "Runtime / Endpoint",
         "Provider",
-        "Model",
+    ]
+    assert displayed[0]["Runtime / Endpoint"].tolist() == [
+        "manual / https://example.azure.com"
     ]
 
 

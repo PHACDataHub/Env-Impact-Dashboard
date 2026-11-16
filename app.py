@@ -128,10 +128,19 @@ def _summarize_history(records_df: pd.DataFrame) -> None:
     }
     history_df.insert(0, "history_id", history_df["_captured_group"].map(history_ids))
     history_df = history_df.drop(columns=["_captured_group", "captured_at"])
+    history_df["runtime"] = history_df.apply(
+        lambda row: " / ".join(
+            value
+            for value in [row["runtime_vendor"], row["runtime_endpoint"]]
+            if pd.notna(value) and str(value).strip()
+        ),
+        axis=1,
+    )
+    history_df = history_df.drop(columns=["runtime_vendor", "runtime_endpoint"])
+    history_df.insert(1, "runtime", history_df.pop("runtime"))
     rename_map = {
         "history_id": "ID",
-        "runtime_vendor": "Runtime",
-        "runtime_endpoint": "Endpoint",
+        "runtime": "Runtime / Endpoint",
         "eco_provider": "Provider",
         "eco_model_name": "Model",
         "output_tokens": "Output tokens",
