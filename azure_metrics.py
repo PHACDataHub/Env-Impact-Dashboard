@@ -58,11 +58,6 @@ class AzureMetricsClient:
                 for value in series.data:
                     selected_value = value.total if aggregation == MetricAggregationType.TOTAL else value.average
                     if selected_value is not None:
-                        print(
-                            f"Azure Monitor raw metric value: metric={metric_name!r}, "
-                            f"aggregation={aggregation!r}, value={selected_value!r}",
-                            flush=True,
-                        )
                         values.append(float(selected_value))
         return values
 

@@ -5,3 +5,4 @@ python-dotenv~=1.1.0
 pydantic~=2.14.0
 azure-identity~=1.25.0
 azure-monitor-query~=1.4.0
+matplotlib~=3.8.0
