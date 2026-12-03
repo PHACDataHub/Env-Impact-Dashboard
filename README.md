@@ -2,6 +2,10 @@
 
 Streamlit app for estimating environmental impact through EcoLogits.
 
+## Attribution
+
+Environmental impact is estimated using [EcoLogits](https://ecologits.ai/).
+
 ## Local development
 
 Install runtime dependencies:
@@ -25,5 +29,5 @@ streamlit run app.py
 Run backend tests:
 
 ```bash
-pytest
+python -m pytest
 ```
