@@ -14,7 +14,6 @@ def test_saved_history_uses_unique_display_columns(monkeypatch) -> None:
                 {
                     "captured_at": "2026-10-19T00:00:00Z",
                     "runtime_vendor": "manual",
-                    "runtime_endpoint": "https://example.azure.com",
                     "eco_provider": "openai",
                     "eco_model_name": "catalog-model",
                     "output_tokens": 42,
@@ -37,12 +36,10 @@ def test_saved_history_uses_unique_display_columns(monkeypatch) -> None:
     assert displayed[0].columns.is_unique
     assert displayed[0].columns.tolist()[:3] == [
         "ID",
-        "Runtime / Endpoint",
+        "Runtime",
         "Provider",
     ]
-    assert displayed[0]["Runtime / Endpoint"].tolist() == [
-        "manual / https://example.azure.com"
-    ]
+    assert displayed[0]["Runtime"].tolist() == ["manual"]
 
 
 def test_saved_history_groups_models_by_estimation_second_and_numbers_groups(monkeypatch) -> None:
@@ -52,7 +49,6 @@ def test_saved_history_groups_models_by_estimation_second_and_numbers_groups(mon
 
     base_record = {
         "runtime_vendor": "azure",
-        "runtime_endpoint": "https://example.azure.com",
         "eco_provider": "openai",
         "output_tokens": 42,
         "impact_gwp_min": 0.1,

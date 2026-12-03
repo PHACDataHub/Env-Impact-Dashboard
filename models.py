@@ -69,13 +69,9 @@ class EcoLogitsEstimationResult(BaseModel):
 
 class ParsedInferencePayload(BaseModel):
     runtime_vendor: RuntimeVendor = "unknown"
-    runtime_endpoint: str | None = None
-    runtime_deployment: str | None = None
     response_model: str | None = None
     response_provider_hint: str | None = None
     output_tokens: int | None = None
-    prompt_tokens: int | None = None
-    total_tokens: int | None = None
     latency_seconds: float | None = None
     raw_payload_excerpt: str | None = None
     parse_messages: list[str] = Field(default_factory=list)
@@ -93,20 +89,12 @@ class ImpactRecord(BaseModel):
 
     record_id: str = Field(default_factory=lambda: str(uuid4()))
     captured_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    project_id: str
-    project_name: str
-    project_group: str | None = None
-    environment: str | None = None
     runtime_vendor: str
-    runtime_endpoint: str | None = None
-    runtime_deployment: str | None = None
     response_model: str | None = None
     response_provider_hint: str | None = None
     eco_provider: str
     eco_model_name: str
     output_tokens: int
-    prompt_tokens: int | None = None
-    total_tokens: int | None = None
     latency_seconds: float | None = None
     electricity_mix_zone: str | None = None
     resolution_status: str
@@ -129,10 +117,6 @@ class ImpactRecord(BaseModel):
     def from_estimation(
         cls,
         *,
-        project_id: str,
-        project_name: str,
-        project_group: str | None,
-        environment: str | None,
         parsed_payload: ParsedInferencePayload,
         eco_provider: str,
         eco_model_name: str,
@@ -142,20 +126,12 @@ class ImpactRecord(BaseModel):
         estimation_result: EcoLogitsEstimationResult,
     ) -> "ImpactRecord":
         record_data: dict[str, Any] = {
-            "project_id": project_id,
-            "project_name": project_name,
-            "project_group": project_group,
-            "environment": environment,
             "runtime_vendor": parsed_payload.runtime_vendor,
-            "runtime_endpoint": parsed_payload.runtime_endpoint,
-            "runtime_deployment": parsed_payload.runtime_deployment,
             "response_model": parsed_payload.response_model,
             "response_provider_hint": parsed_payload.response_provider_hint,
             "eco_provider": eco_provider,
             "eco_model_name": eco_model_name,
             "output_tokens": parsed_payload.output_tokens or 0,
-            "prompt_tokens": parsed_payload.prompt_tokens,
-            "total_tokens": parsed_payload.total_tokens,
             "latency_seconds": parsed_payload.latency_seconds,
             "electricity_mix_zone": electricity_mix_zone,
             "resolution_status": resolution_status,

@@ -66,11 +66,6 @@ def parse_inference_payload(raw_text: str, runtime_vendor: RuntimeVendor) -> Par
             ("serving_metadata", "model_name"),
         ],
     )
-    runtime_endpoint = _find_first(payload, [("endpoint",), ("serving_endpoint",), ("metadata", "endpoint")])
-    runtime_deployment = _find_first(
-        payload,
-        [("deployment",), ("deployment_id",), ("metadata", "deployment")],
-    )
     provider_hint = _find_first(payload, [("provider",), ("metadata", "provider"), ("vendor",)])
     latency_seconds = _find_first(
         payload,
@@ -78,8 +73,6 @@ def parse_inference_payload(raw_text: str, runtime_vendor: RuntimeVendor) -> Par
     )
 
     output_tokens = usage.get("completion_tokens")
-    prompt_tokens = usage.get("prompt_tokens")
-    total_tokens = usage.get("total_tokens")
 
     if response_model:
         messages.append("Detected response model from payload.")
@@ -91,14 +84,7 @@ def parse_inference_payload(raw_text: str, runtime_vendor: RuntimeVendor) -> Par
     else:
         messages.append("Output tokens were not found in usage metadata; provide them manually.")
 
-    if prompt_tokens is None:
-        messages.append("Prompt tokens not found; optional for EcoLogits estimation.")
-    if total_tokens is None:
-        messages.append("Total tokens not found; optional for record keeping.")
-
     output_tokens = _parse_optional_int(output_tokens, "Output tokens", messages)
-    prompt_tokens = _parse_optional_int(prompt_tokens, "Prompt tokens", messages)
-    total_tokens = _parse_optional_int(total_tokens, "Total tokens", messages)
 
     if isinstance(latency_seconds, (int, float)) and latency_seconds > 1000:
         latency_seconds = float(latency_seconds) / 1000.0
@@ -111,13 +97,9 @@ def parse_inference_payload(raw_text: str, runtime_vendor: RuntimeVendor) -> Par
 
     return ParsedInferencePayload(
         runtime_vendor=runtime_vendor if runtime_vendor in {"azure", "databricks", "manual"} else "unknown",
-        runtime_endpoint=str(runtime_endpoint) if runtime_endpoint else None,
-        runtime_deployment=str(runtime_deployment) if runtime_deployment else None,
         response_model=str(response_model) if response_model else None,
         response_provider_hint=str(provider_hint) if provider_hint else None,
         output_tokens=output_tokens,
-        prompt_tokens=prompt_tokens,
-        total_tokens=total_tokens,
         latency_seconds=latency_seconds,
         raw_payload_excerpt=raw_text[:2000],
         parse_messages=messages,

@@ -100,7 +100,6 @@ def _summarize_history(records_df: pd.DataFrame) -> None:
     history_columns = [
         "captured_at",
         "runtime_vendor",
-        "runtime_endpoint",
         "eco_provider",
         "eco_model_name",
         "output_tokens",
@@ -128,19 +127,11 @@ def _summarize_history(records_df: pd.DataFrame) -> None:
     }
     history_df.insert(0, "history_id", history_df["_captured_group"].map(history_ids))
     history_df = history_df.drop(columns=["_captured_group", "captured_at"])
-    history_df["runtime"] = history_df.apply(
-        lambda row: " / ".join(
-            value
-            for value in [row["runtime_vendor"], row["runtime_endpoint"]]
-            if pd.notna(value) and str(value).strip()
-        ),
-        axis=1,
-    )
-    history_df = history_df.drop(columns=["runtime_vendor", "runtime_endpoint"])
+    history_df = history_df.rename(columns={"runtime_vendor": "runtime"})
     history_df.insert(1, "runtime", history_df.pop("runtime"))
     rename_map = {
         "history_id": "ID",
-        "runtime": "Runtime / Endpoint",
+        "runtime": "Runtime",
         "eco_provider": "Provider",
         "eco_model_name": "Model",
         "output_tokens": "Output tokens",
@@ -330,10 +321,6 @@ if estimation_mode == "Endpoint estimate" and estimate_clicked:
                     )
                     estimation_result = client.estimate(model_request)
                     impact_records.append(ImpactRecord.from_estimation(
-                project_id="default-project",
-                project_name="Default Project",
-                project_group=None,
-                environment=None,
                 parsed_payload=model_payload,
                 eco_provider=model_request.provider,
                 eco_model_name=model_request.model_name,
@@ -433,10 +420,6 @@ if estimation_mode == "Manual EcoLogits estimate" and estimate_clicked:
             with st.spinner("Requesting EcoLogits estimation..."):
                 estimation_result = client.estimate(estimation_request)
             impact_record = ImpactRecord.from_estimation(
-                project_id="default-project",
-                project_name="Default Project",
-                project_group=None,
-                environment=None,
                 parsed_payload=normalized_payload,
                 eco_provider=str(selected_provider),
                 eco_model_name=str(selected_model),
