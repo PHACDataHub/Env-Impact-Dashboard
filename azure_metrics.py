@@ -5,8 +5,13 @@ from collections import defaultdict
 from datetime import timedelta
 
 import certifi
-from azure.identity import DefaultAzureCredential
+from azure.identity import InteractiveBrowserCredential
 from azure.monitor.query import MetricAggregationType, MetricsQueryClient
+
+
+def _create_azure_credential():
+    """Create the browser-based Azure credential."""
+    return InteractiveBrowserCredential()
 
 
 class AzureMetricsClient:
@@ -29,12 +34,7 @@ class AzureMetricsClient:
             raise RuntimeError(
                 "AZURE_RESOURCE_ID must be set to the full Azure resource ID."
             )
-        self._credential = credential or DefaultAzureCredential(
-            exclude_developer_cli_credential=True,
-            exclude_powershell_credential=True,
-            exclude_visual_studio_code_credential=True,
-            exclude_shared_token_cache_credential=True,
-        )
+        self._credential = credential or _create_azure_credential()
         self._client = MetricsQueryClient(
             self._credential,
             connection_verify=os.getenv("SSL_CERT_FILE", certifi.where()),

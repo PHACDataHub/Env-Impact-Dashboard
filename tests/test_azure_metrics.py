@@ -21,7 +21,7 @@ def test_init_reads_azure_resource_id_from_environment(monkeypatch) -> None:
     assert client.resource_id == resource_id
 
 
-def test_init_allows_azure_cli_credential(monkeypatch) -> None:
+def test_init_uses_browser_credential_by_default(monkeypatch) -> None:
     monkeypatch.setenv("AZURE_RESOURCE_ID", "/subscriptions/test/resource")
     captured = {}
 
@@ -33,11 +33,11 @@ def test_init_allows_azure_cli_credential(monkeypatch) -> None:
         def __init__(self, credential, **kwargs) -> None:
             pass
 
-    monkeypatch.setattr("azure_metrics.DefaultAzureCredential", _FakeCredential)
+    monkeypatch.setattr("azure_metrics.InteractiveBrowserCredential", _FakeCredential)
     monkeypatch.setattr("azure_metrics.MetricsQueryClient", _FakeClient)
     AzureMetricsClient()
 
-    assert "exclude_cli_credential" not in captured
+    assert captured == {}
 
 
 def test_init_configures_certifi_ca_bundle(monkeypatch) -> None:
