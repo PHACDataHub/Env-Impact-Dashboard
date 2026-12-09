@@ -88,7 +88,9 @@ class ImpactRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     record_id: str = Field(default_factory=lambda: str(uuid4()))
+    estimation_id: str = Field(default_factory=lambda: str(uuid4()))
     captured_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    metrics_period_days: int
     runtime_vendor: str
     response_model: str | None = None
     response_provider_hint: str | None = None
@@ -118,6 +120,8 @@ class ImpactRecord(BaseModel):
         cls,
         *,
         parsed_payload: ParsedInferencePayload,
+        estimation_id: str | None = None,
+        metrics_period_days: int,
         eco_provider: str,
         eco_model_name: str,
         resolution_status: str,
@@ -126,7 +130,9 @@ class ImpactRecord(BaseModel):
         estimation_result: EcoLogitsEstimationResult,
     ) -> "ImpactRecord":
         record_data: dict[str, Any] = {
+            "estimation_id": estimation_id or str(uuid4()),
             "runtime_vendor": parsed_payload.runtime_vendor,
+            "metrics_period_days": metrics_period_days,
             "response_model": parsed_payload.response_model,
             "response_provider_hint": parsed_payload.response_provider_hint,
             "eco_provider": eco_provider,

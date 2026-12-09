@@ -7,12 +7,17 @@ def test_saved_history_uses_unique_display_columns(monkeypatch) -> None:
     displayed: list[pd.DataFrame] = []
     monkeypatch.setattr(app.st, "subheader", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(app.st, "dataframe", lambda frame, **_kwargs: displayed.append(frame))
+    monkeypatch.setattr(app.st, "selectbox", lambda label, options, **_kwargs: options[0])
+    monkeypatch.setattr(app.st, "pyplot", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(app.st, "number_input", lambda *_args, **kwargs: kwargs.get("value", 365))
 
     app._summarize_history(
         pd.DataFrame(
             [
                 {
                     "captured_at": "2026-10-19T00:00:00Z",
+                    "estimation_id": "estimation-1",
+                    "metrics_period_days": 7,
                     "runtime_vendor": "manual",
                     "eco_provider": "openai",
                     "eco_model_name": "catalog-model",
@@ -37,8 +42,9 @@ def test_saved_history_uses_unique_display_columns(monkeypatch) -> None:
     assert displayed[0].columns.tolist()[:3] == [
         "ID",
         "Runtime",
-        "Provider",
+        "Metrics period (days)",
     ]
+    assert "Provider" in displayed[0].columns
     assert displayed[0]["Runtime"].tolist() == ["manual"]
 
 
@@ -46,10 +52,14 @@ def test_saved_history_groups_models_by_estimation_second_and_numbers_groups(mon
     displayed: list[pd.DataFrame] = []
     monkeypatch.setattr(app.st, "subheader", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(app.st, "dataframe", lambda frame, **_kwargs: displayed.append(frame))
+    monkeypatch.setattr(app.st, "selectbox", lambda label, options, **_kwargs: options[0])
+    monkeypatch.setattr(app.st, "pyplot", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(app.st, "number_input", lambda *_args, **kwargs: kwargs.get("value", 365))
 
     base_record = {
         "runtime_vendor": "azure",
         "eco_provider": "openai",
+        "metrics_period_days": 7,
         "output_tokens": 42,
         "impact_gwp_min": 0.1,
         "impact_gwp_max": 0.2,
@@ -65,9 +75,9 @@ def test_saved_history_groups_models_by_estimation_second_and_numbers_groups(mon
     app._summarize_history(
         pd.DataFrame(
             [
-                {**base_record, "captured_at": "2026-10-19T00:00:00.100Z", "eco_model_name": "model-a"},
-                {**base_record, "captured_at": "2026-10-19T00:00:00.900Z", "eco_model_name": "model-b"},
-                {**base_record, "captured_at": "2026-10-18T00:00:00.000Z", "eco_model_name": "model-c"},
+                {**base_record, "estimation_id": "estimation-1", "captured_at": "2026-10-19T00:00:00.100Z", "eco_model_name": "model-a"},
+                {**base_record, "estimation_id": "estimation-1", "captured_at": "2026-10-19T00:00:00.900Z", "eco_model_name": "model-b"},
+                {**base_record, "estimation_id": "estimation-2", "captured_at": "2026-10-18T00:00:00.000Z", "eco_model_name": "model-c"},
             ]
         )
     )
@@ -80,3 +90,55 @@ def test_saved_history_groups_models_by_estimation_second_and_numbers_groups(mon
         "model-c": 2,
     }
     assert "Captured at" not in history.columns
+
+
+def test_transform_history_for_graph_converts_timezone_and_normalizes_metrics() -> None:
+    transformed = app.transform_history_for_graph(
+        pd.DataFrame(
+            [
+                {
+                    "estimation_id": "estimation-1",
+                    "captured_at": "2026-07-15T18:30:00Z",
+                    "metrics_period_days": 7,
+                    "impact_gwp_min": 7.0,
+                    "impact_gwp_max": 14.0,
+                    "impact_energy_min": 7.0,
+                    "impact_energy_max": 14.0,
+                    "impact_adpe_min": 7.0,
+                    "impact_adpe_max": 14.0,
+                    "impact_pe_min": 7.0,
+                    "impact_pe_max": 14.0,
+                    "impact_wcf_min": 7.0,
+                    "impact_wcf_max": 14.0,
+                }
+            ]
+        )
+    )
+
+    assert transformed["display_id"].tolist() == [1]
+    assert transformed["captured_at_est"].iloc[0].hour == 13
+    assert transformed["captured_at_est"].iloc[0].utcoffset().total_seconds() == -5 * 60 * 60
+    assert transformed["impact_gwp_mid"].tolist() == [10.5]
+    assert transformed["impact_gwp_daily_min"].tolist() == [1.0]
+    assert transformed["impact_gwp_daily_max"].tolist() == [2.0]
+
+
+def test_calculate_projection_uses_latest_daily_rate() -> None:
+    projection = app.calculate_projection(
+        pd.DataFrame(
+            [
+                {
+                    "captured_at": "2026-10-19T00:00:00Z",
+                    "metrics_period_days": 7,
+                    "impact_energy_min": 0.05,
+                    "impact_energy_max": 0.06,
+                }
+            ]
+        ),
+        "energy",
+        365,
+    )
+
+    assert projection["minimum"] == 2.607142857142857
+    assert projection["maximum"] == 3.1285714285714286
+    assert projection["midpoint"] == 2.867857142857143

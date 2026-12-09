@@ -2,7 +2,8 @@
 import os as _diag_os
 import os
 import sys as _diag_sys
-from datetime import timedelta
+from datetime import timedelta, timezone
+from uuid import uuid4
 
 from dotenv import load_dotenv
 
@@ -24,6 +25,7 @@ def _load_local_environment() -> None:
 _load_local_environment()
 
 import httpx
+import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
 
@@ -35,6 +37,7 @@ from storage import RecordStore
 
 
 EXCLUDED_PROVIDERS = {"cohere", "mistralai", "mistral"}
+CANADIAN_EST = timezone(timedelta(hours=-5))
 
 
 st.set_page_config(page_title="Environment Impact Dashboard", layout="wide")
@@ -82,6 +85,135 @@ def _format_range(record: ImpactRecord, prefix: str, unit: str) -> str:
     return f"{_format_number(min_value)} – {_format_number(max_value)} {unit}"
 
 
+def transform_history_for_graph(
+    records_df: pd.DataFrame,
+) -> pd.DataFrame:
+    """Return graph-ready history using fixed Canadian EST (UTC-5)."""
+    if records_df.empty:
+        return records_df.copy()
+
+    history_df = records_df.copy()
+    history_df["captured_at"] = pd.to_datetime(history_df["captured_at"], utc=True)
+    history_df["captured_at_est"] = history_df["captured_at"].dt.tz_convert(CANADIAN_EST)
+    history_df = history_df.sort_values("captured_at", ascending=False)
+    display_ids = {
+        estimation_id: display_id
+        for display_id, estimation_id in enumerate(
+            history_df["estimation_id"].drop_duplicates(), start=1
+        )
+    }
+    history_df.insert(0, "display_id", history_df["estimation_id"].map(display_ids))
+    for metric_name in ["energy", "gwp", "adpe", "pe", "wcf"]:
+        minimum = f"impact_{metric_name}_min"
+        maximum = f"impact_{metric_name}_max"
+        if minimum not in history_df or maximum not in history_df:
+            continue
+        midpoint = f"impact_{metric_name}_mid"
+        history_df[midpoint] = (history_df[minimum] + history_df[maximum]) / 2
+        if "metrics_period_days" in history_df:
+            period = history_df["metrics_period_days"]
+            history_df[f"impact_{metric_name}_daily_min"] = history_df[minimum].div(period)
+            history_df[f"impact_{metric_name}_daily_max"] = history_df[maximum].div(period)
+            history_df[f"impact_{metric_name}_daily_mid"] = history_df[midpoint].div(period)
+    return history_df
+
+
+def calculate_projection(
+    selected_df: pd.DataFrame,
+    metric_name: str,
+    projection_days: int,
+) -> dict[str, float]:
+    """Project a selected metric using the latest observation's daily rate."""
+    latest = selected_df.sort_values("captured_at").iloc[-1]
+    period_days = float(latest["metrics_period_days"])
+    minimum = float(latest[f"impact_{metric_name}_min"])
+    maximum = float(latest[f"impact_{metric_name}_max"])
+    return {
+        "minimum": minimum / period_days * projection_days,
+        "maximum": maximum / period_days * projection_days,
+        "midpoint": (minimum + maximum) / 2 / period_days * projection_days,
+    }
+
+
+def _display_history_graph(records_df: pd.DataFrame) -> None:
+    graph_df = transform_history_for_graph(records_df)
+    estimation_options = graph_df["display_id"].drop_duplicates().tolist()
+    if not estimation_options:
+        return
+
+    st.subheader("History graph")
+    selected_display_id = st.selectbox(
+        "Estimation ID",
+        options=estimation_options,
+        format_func=lambda value: f"Estimation {value}",
+    )
+    metric_options = {
+        "GWP": ("gwp", "kgCO2eq"),
+        "Energy": ("energy", "kWh"),
+        "ADPe": ("adpe", "kgSbeq"),
+        "Primary energy": ("pe", "MJ"),
+        "Water": ("wcf", "L"),
+    }
+    selected_metric = st.selectbox("Impact metric", list(metric_options), index=0)
+    metric_name, unit = metric_options[selected_metric]
+    projection_days = st.number_input(
+        "Projection horizon (days)",
+        min_value=1,
+        value=365,
+        step=1,
+    )
+    selected_df = graph_df[graph_df["display_id"] == selected_display_id].sort_values("captured_at")
+    projection = calculate_projection(selected_df, metric_name, int(projection_days))
+    figure, axis = plt.subplots()
+    x_values = list(range(len(selected_df)))
+    minimum = selected_df[f"impact_{metric_name}_min"].to_numpy()
+    maximum = selected_df[f"impact_{metric_name}_max"].to_numpy()
+    midpoint = selected_df[f"impact_{metric_name}_mid"].to_numpy()
+    axis.errorbar(
+        x_values,
+        midpoint,
+        yerr=[midpoint - minimum, maximum - midpoint],
+        marker="o",
+        linestyle="-",
+        capsize=4,
+        label="Historical",
+    )
+    projection_x = [len(selected_df) - 1, len(selected_df)]
+    latest_midpoint = float(midpoint[-1])
+    latest_minimum = float(minimum[-1])
+    latest_maximum = float(maximum[-1])
+    axis.plot(
+        projection_x,
+        [latest_midpoint, projection["midpoint"]],
+        linestyle="--",
+        color="tab:orange",
+        label=f"Projected {projection_days} days",
+    )
+    axis.fill_between(
+        projection_x,
+        [latest_minimum, projection["minimum"]],
+        [latest_maximum, projection["maximum"]],
+        color="tab:orange",
+        alpha=0.2,
+        label="Projected range",
+    )
+    labels = selected_df["captured_at_est"].dt.strftime("%Y-%m-%d %H:%M").tolist()
+    labels.append(f"+{int(projection_days)} days")
+    axis.set_xticks(list(range(len(labels))))
+    axis.set_xticklabels(labels, rotation=45, ha="right")
+    axis.set_title(f"Estimation {selected_display_id}: {selected_metric}")
+    axis.set_xlabel("Captured at (Canadian EST, UTC-5)")
+    axis.set_ylabel(unit)
+    axis.legend()
+    figure.tight_layout()
+    st.pyplot(figure)
+    plt.close(figure)
+    st.caption(
+        f"Projected next {int(projection_days)} days: "
+        f"{_format_number(projection['minimum'])}–{_format_number(projection['maximum'])} {unit}"
+    )
+
+
 def _display_normalized_payload(parsed_payload: ParsedInferencePayload, heading: str) -> None:
     st.caption(heading)
     payload_cols = st.columns(2)
@@ -98,7 +230,9 @@ def _summarize_history(records_df: pd.DataFrame) -> None:
         return
 
     history_columns = [
+        "estimation_id",
         "captured_at",
+        "metrics_period_days",
         "runtime_vendor",
         "eco_provider",
         "eco_model_name",
@@ -115,9 +249,7 @@ def _summarize_history(records_df: pd.DataFrame) -> None:
         "impact_wcf_max",
     ]
     history_df = records_df[history_columns].copy()
-    history_df["_captured_group"] = history_df["captured_at"].map(
-        lambda value: str(value)[:19]
-    )
+    history_df["_captured_group"] = history_df["estimation_id"]
     history_df = history_df.sort_values("captured_at", ascending=False)
     history_ids = {
         captured_group: history_id
@@ -126,11 +258,12 @@ def _summarize_history(records_df: pd.DataFrame) -> None:
         )
     }
     history_df.insert(0, "history_id", history_df["_captured_group"].map(history_ids))
-    history_df = history_df.drop(columns=["_captured_group", "captured_at"])
+    history_df = history_df.drop(columns=["_captured_group", "estimation_id", "captured_at"])
     history_df = history_df.rename(columns={"runtime_vendor": "runtime"})
     history_df.insert(1, "runtime", history_df.pop("runtime"))
     rename_map = {
         "history_id": "ID",
+        "metrics_period_days": "Metrics period (days)",
         "runtime": "Runtime",
         "eco_provider": "Provider",
         "eco_model_name": "Model",
@@ -165,6 +298,7 @@ def _summarize_history(records_df: pd.DataFrame) -> None:
         width="stretch",
         hide_index=True,
     )
+    _display_history_graph(records_df)
 
 
 st.title("Environment Impact Dashboard")
@@ -295,6 +429,7 @@ if estimation_mode == "Endpoint estimate" and estimate_clicked:
         try:
             with st.spinner("Requesting EcoLogits estimations..."):
                 impact_records = []
+                estimation_id = str(uuid4())
                 for model_name, model_metrics in endpoint_model_metrics.items():
                     model_payload = endpoint_payload.model_copy(update={
                         "response_model": model_name,
@@ -321,13 +456,15 @@ if estimation_mode == "Endpoint estimate" and estimate_clicked:
                     )
                     estimation_result = client.estimate(model_request)
                     impact_records.append(ImpactRecord.from_estimation(
-                parsed_payload=model_payload,
-                eco_provider=model_request.provider,
-                eco_model_name=model_request.model_name,
-                resolution_status=resolution.status,
-                resolution_notes=resolution.messages,
-                electricity_mix_zone=model_request.electricity_mix_zone,
-                estimation_result=estimation_result,
+                        parsed_payload=model_payload,
+                        estimation_id=estimation_id,
+                        metrics_period_days=endpoint_period_days,
+                        eco_provider=model_request.provider,
+                        eco_model_name=model_request.model_name,
+                        resolution_status=resolution.status,
+                        resolution_notes=resolution.messages,
+                        electricity_mix_zone=model_request.electricity_mix_zone,
+                        estimation_result=estimation_result,
                     ))
                 for impact_record in impact_records:
                     store.append(impact_record)
@@ -421,6 +558,7 @@ if estimation_mode == "Manual EcoLogits estimate" and estimate_clicked:
                 estimation_result = client.estimate(estimation_request)
             impact_record = ImpactRecord.from_estimation(
                 parsed_payload=normalized_payload,
+                metrics_period_days=1,
                 eco_provider=str(selected_provider),
                 eco_model_name=str(selected_model),
                 resolution_status="manual_override",
