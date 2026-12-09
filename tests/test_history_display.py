@@ -142,3 +142,8 @@ def test_calculate_projection_uses_latest_daily_rate() -> None:
     assert projection["minimum"] == 2.607142857142857
     assert projection["maximum"] == 3.1285714285714286
     assert projection["midpoint"] == 2.867857142857143
+
+
+def test_period_label_uses_last_day_for_one_day_period() -> None:
+    assert app._period_label(1) == "last day"
+    assert app._period_label(7) == "last 7 days"

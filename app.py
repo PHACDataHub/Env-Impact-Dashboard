@@ -135,6 +135,10 @@ def calculate_projection(
     }
 
 
+def _period_label(period_days: int) -> str:
+    return "last day" if period_days == 1 else f"last {period_days} days"
+
+
 def _display_history_graph(records_df: pd.DataFrame) -> None:
     graph_df = transform_history_for_graph(records_df)
     estimation_options = graph_df["display_id"].drop_duplicates().tolist()
@@ -164,6 +168,7 @@ def _display_history_graph(records_df: pd.DataFrame) -> None:
     )
     selected_df = graph_df[graph_df["display_id"] == selected_display_id].sort_values("captured_at")
     projection = calculate_projection(selected_df, metric_name, int(projection_days))
+    period_days = int(selected_df["metrics_period_days"].iloc[-1])
     figure, axis = plt.subplots()
     x_values = list(range(len(selected_df)))
     minimum = selected_df[f"impact_{metric_name}_min"].to_numpy()
@@ -202,15 +207,21 @@ def _display_history_graph(records_df: pd.DataFrame) -> None:
     axis.set_xticks(list(range(len(labels))))
     axis.set_xticklabels(labels, rotation=45, ha="right")
     axis.set_title(f"Estimation {selected_display_id}: {selected_metric}")
-    axis.set_xlabel("Captured at (Canadian EST, UTC-5)")
+    axis.set_xlabel(
+        f"UTC-5"
+    )
     axis.set_ylabel(unit)
     axis.legend()
     figure.tight_layout()
     st.pyplot(figure)
     plt.close(figure)
     st.caption(
+        f"Historical {_period_label(period_days)} value: "
+        f"{_format_number(latest_midpoint)} {unit} "
+        f"({_format_number(latest_minimum)}–{_format_number(latest_maximum)} {unit}). "
         f"Projected next {int(projection_days)} days: "
-        f"{_format_number(projection['minimum'])}–{_format_number(projection['maximum'])} {unit}"
+        f"{_format_number(projection['midpoint'])} {unit} "
+        f"({_format_number(projection['minimum'])}–{_format_number(projection['maximum'])} {unit})."
     )
 
 
