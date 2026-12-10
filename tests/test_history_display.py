@@ -238,7 +238,7 @@ def test_history_graph_displays_smartphone_equivalent_regardless_of_selected_met
 
     assert displayed_metrics == [
         ("Full smartphone charges", "54,750", "Range: 36,500–73,000"),
-        ("Pearson–Montréal economy flights", "730", "Range: 365–1,095"),
+        ("Pearson–Montréal one-wayeconomy flights", "730", "Range: 365–1,095"),
         ("Olympic pools", "730", "Range: 365–1,095"),
         ("iPhones", "730", "Range: 365–1,095"),
     ]
