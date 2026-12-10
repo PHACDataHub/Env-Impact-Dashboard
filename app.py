@@ -40,6 +40,8 @@ EXCLUDED_PROVIDERS = {"cohere", "mistralai", "mistral"}
 CANADIAN_EST = timezone(timedelta(hours=-5))
 SMARTPHONE_CHARGE_KWH = 0.02
 PRIMARY_ENERGY_MJ_PER_KWH = 3.6
+PEARSON_MONTREAL_FLIGHT_KGCO2EQ = 180.0
+OLYMPIC_POOL_LITRES = 2_500_000.0
 
 
 st.set_page_config(page_title="Environment Impact Dashboard", layout="wide")
@@ -77,6 +79,12 @@ def _format_number(value: float | int | None) -> str:
     decimals = 6 if 0 < absolute_value < 1 else 3
     formatted = f"{float(value):.{decimals}f}".rstrip("0").rstrip(".")
     return formatted or "0"
+
+
+def _format_whole_number(value: float | int | None) -> str:
+    if value is None:
+        return "Not available"
+    return f"{float(value):,.0f}"
 
 
 def _format_range(record: ImpactRecord, prefix: str, unit: str) -> str:
@@ -152,6 +160,22 @@ def calculate_smartphone_charges(
             + primary_energy_projection[bound] / PRIMARY_ENERGY_MJ_PER_KWH
         )
         / SMARTPHONE_CHARGE_KWH
+        for bound in ("minimum", "maximum", "midpoint")
+    }
+
+
+def calculate_flight_equivalents(gwp_projection: dict[str, float]) -> dict[str, float]:
+    """Convert projected GWP into Pearson-to-Montréal economy flight equivalents."""
+    return {
+        bound: gwp_projection[bound] / PEARSON_MONTREAL_FLIGHT_KGCO2EQ
+        for bound in ("minimum", "maximum", "midpoint")
+    }
+
+
+def calculate_olympic_pool_equivalents(water_projection: dict[str, float]) -> dict[str, float]:
+    """Convert projected water consumption into Olympic-pool equivalents."""
+    return {
+        bound: water_projection[bound] / OLYMPIC_POOL_LITRES
         for bound in ("minimum", "maximum", "midpoint")
     }
 
@@ -252,15 +276,44 @@ def _display_history_graph(records_df: pd.DataFrame) -> None:
     st.subheader("Projected energy equivalent")
     st.metric(
         "Full smartphone charges",
-        _format_number(smartphone_charges["midpoint"]),
+        _format_whole_number(smartphone_charges["midpoint"]),
         delta=(
-            f"Range: {_format_number(smartphone_charges['minimum'])}–"
-            f"{_format_number(smartphone_charges['maximum'])}"
+            f"Range: {_format_whole_number(smartphone_charges['minimum'])}–"
+            f"{_format_whole_number(smartphone_charges['maximum'])}"
         ),
     )
     st.caption(
         "Combines projected energy and primary energy. One full smartphone charge "
         "is treated as 20 Wh."
+    )
+    gwp_projection = calculate_projection(selected_df, "gwp", int(projection_days))
+    flight_equivalents = calculate_flight_equivalents(gwp_projection)
+    st.subheader("Projected GWP equivalent")
+    st.metric(
+        "Pearson–Montréal economy flights",
+        _format_whole_number(flight_equivalents["midpoint"]),
+        delta=(
+            f"Range: {_format_whole_number(flight_equivalents['minimum'])}–"
+            f"{_format_whole_number(flight_equivalents['maximum'])}"
+        ),
+    )
+    st.caption(
+        "One one-way economy flight from Toronto Pearson to Montréal–Trudeau "
+        "is treated as 180 kgCO2eq."
+    )
+    water_projection = calculate_projection(selected_df, "wcf", int(projection_days))
+    olympic_pool_equivalents = calculate_olympic_pool_equivalents(water_projection)
+    st.subheader("Projected water equivalent")
+    st.metric(
+        "Olympic pools",
+        _format_whole_number(olympic_pool_equivalents["midpoint"]),
+        delta=(
+            f"Range: {_format_whole_number(olympic_pool_equivalents['minimum'])}–"
+            f"{_format_whole_number(olympic_pool_equivalents['maximum'])}"
+        ),
+    )
+    st.caption(
+        "One Olympic pool is treated as 2.5 million litres of water."
     )
 
 

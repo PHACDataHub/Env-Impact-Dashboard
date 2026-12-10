@@ -162,6 +162,28 @@ def test_calculate_smartphone_charges_combines_energy_and_primary_energy() -> No
     }
 
 
+def test_calculate_flight_equivalents_uses_180_kgco2eq_per_flight() -> None:
+    flights = app.calculate_flight_equivalents(
+        {"minimum": 180.0, "maximum": 540.0, "midpoint": 360.0}
+    )
+
+    assert flights == {"minimum": 1.0, "maximum": 3.0, "midpoint": 2.0}
+
+
+def test_calculate_olympic_pool_equivalents_uses_2_5_million_litres_per_pool() -> None:
+    pools = app.calculate_olympic_pool_equivalents(
+        {"minimum": 2_500_000.0, "maximum": 7_500_000.0, "midpoint": 5_000_000.0}
+    )
+
+    assert pools == {"minimum": 1.0, "maximum": 3.0, "midpoint": 2.0}
+
+
+def test_format_whole_number_rounds_and_adds_thousands_separators() -> None:
+    assert app._format_whole_number(54749.6) == "54,750"
+    assert app._format_whole_number(36500.4) == "36,500"
+    assert app._format_whole_number(None) == "Not available"
+
+
 def test_history_graph_displays_smartphone_equivalent_regardless_of_selected_metric(monkeypatch) -> None:
     displayed_metrics: list[tuple[str, str, str | None]] = []
     captions: list[str] = []
@@ -191,16 +213,24 @@ def test_history_graph_displays_smartphone_equivalent_regardless_of_selected_met
                     "estimation_id": "estimation-1",
                     "captured_at": "2026-10-19T00:00:00Z",
                     "metrics_period_days": 1,
+                    "impact_gwp_min": 180.0,
+                    "impact_gwp_max": 540.0,
                     "impact_energy_min": 1.0,
                     "impact_energy_max": 2.0,
                     "impact_pe_min": 3.6,
                     "impact_pe_max": 7.2,
+                    "impact_wcf_min": 2_500_000.0,
+                    "impact_wcf_max": 7_500_000.0,
                 }
             ]
         )
     )
 
     assert displayed_metrics == [
-        ("Full smartphone charges", "54750", "Range: 36500–73000")
+        ("Full smartphone charges", "54,750", "Range: 36,500–73,000"),
+        ("Pearson–Montréal economy flights", "730", "Range: 365–1,095"),
+        ("Olympic pools", "730", "Range: 365–1,095"),
     ]
     assert any("20 Wh" in caption for caption in captions)
+    assert any("180 kgCO2eq" in caption for caption in captions)
+    assert any("2.5 million litres" in caption for caption in captions)
