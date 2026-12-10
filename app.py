@@ -134,15 +134,19 @@ def calculate_projection(
     metric_name: str,
     projection_days: int,
 ) -> dict[str, float]:
-    """Project a selected metric using the latest observation's daily rate."""
-    latest = selected_df.sort_values("captured_at").iloc[-1]
-    period_days = float(latest["metrics_period_days"])
-    minimum = float(latest[f"impact_{metric_name}_min"])
-    maximum = float(latest[f"impact_{metric_name}_max"])
+    """Project the combined metric from every model in the selected estimation."""
+    minimum_column = f"impact_{metric_name}_min"
+    maximum_column = f"impact_{metric_name}_max"
+    daily_minimum = 0.0
+    daily_maximum = 0.0
+    for _, record in selected_df.iterrows():
+        period_days = float(record["metrics_period_days"])
+        daily_minimum += float(record[minimum_column]) / period_days
+        daily_maximum += float(record[maximum_column]) / period_days
     return {
-        "minimum": minimum / period_days * projection_days,
-        "maximum": maximum / period_days * projection_days,
-        "midpoint": (minimum + maximum) / 2 / period_days * projection_days,
+        "minimum": daily_minimum * projection_days,
+        "maximum": daily_maximum * projection_days,
+        "midpoint": (daily_minimum + daily_maximum) / 2 * projection_days,
     }
 
 

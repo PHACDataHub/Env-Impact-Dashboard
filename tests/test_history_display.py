@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 
 import app
 
@@ -123,25 +124,31 @@ def test_transform_history_for_graph_converts_timezone_and_normalizes_metrics() 
     assert transformed["impact_gwp_daily_max"].tolist() == [2.0]
 
 
-def test_calculate_projection_uses_latest_daily_rate() -> None:
+def test_calculate_projection_combines_all_model_daily_rates() -> None:
     projection = app.calculate_projection(
         pd.DataFrame(
             [
                 {
-                    "captured_at": "2026-10-19T00:00:00Z",
                     "metrics_period_days": 7,
                     "impact_energy_min": 0.05,
                     "impact_energy_max": 0.06,
-                }
+                },
+                {
+                    "metrics_period_days": 1,
+                    "impact_energy_min": 0.1,
+                    "impact_energy_max": 0.2,
+                },
             ]
         ),
         "energy",
         365,
     )
 
-    assert projection["minimum"] == 2.607142857142857
-    assert projection["maximum"] == 3.1285714285714286
-    assert projection["midpoint"] == 2.867857142857143
+    assert projection["minimum"] == pytest.approx(2.607142857142857 + 36.5)
+    assert projection["maximum"] == pytest.approx(3.1285714285714286 + 73.0)
+    assert projection["midpoint"] == pytest.approx(
+        (2.607142857142857 + 36.5 + 3.1285714285714286 + 73.0) / 2
+    )
 
 
 def test_period_label_uses_last_day_for_one_day_period() -> None:
@@ -238,7 +245,7 @@ def test_history_graph_displays_smartphone_equivalent_regardless_of_selected_met
 
     assert displayed_metrics == [
         ("Full smartphone charges", "54,750", "Range: 36,500–73,000"),
-        ("Pearson–Montréal one-wayeconomy flights", "730", "Range: 365–1,095"),
+        ("Pearson–Montréal one-way economy flights", "730", "Range: 365–1,095"),
         ("Olympic pools", "730", "Range: 365–1,095"),
         ("iPhones", "730", "Range: 365–1,095"),
     ]
