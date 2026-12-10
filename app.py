@@ -38,6 +38,8 @@ from storage import RecordStore
 
 EXCLUDED_PROVIDERS = {"cohere", "mistralai", "mistral"}
 CANADIAN_EST = timezone(timedelta(hours=-5))
+SMARTPHONE_CHARGE_KWH = 0.02
+PRIMARY_ENERGY_MJ_PER_KWH = 3.6
 
 
 st.set_page_config(page_title="Environment Impact Dashboard", layout="wide")
@@ -139,6 +141,21 @@ def _period_label(period_days: int) -> str:
     return "last day" if period_days == 1 else f"last {period_days} days"
 
 
+def calculate_smartphone_charges(
+    energy_projection: dict[str, float],
+    primary_energy_projection: dict[str, float],
+) -> dict[str, float]:
+    """Convert combined projected energy and primary energy into smartphone charges."""
+    return {
+        bound: (
+            energy_projection[bound]
+            + primary_energy_projection[bound] / PRIMARY_ENERGY_MJ_PER_KWH
+        )
+        / SMARTPHONE_CHARGE_KWH
+        for bound in ("minimum", "maximum", "midpoint")
+    }
+
+
 def _display_history_graph(records_df: pd.DataFrame) -> None:
     graph_df = transform_history_for_graph(records_df)
     estimation_options = graph_df["display_id"].drop_duplicates().tolist()
@@ -222,6 +239,28 @@ def _display_history_graph(records_df: pd.DataFrame) -> None:
         f"Projected next {int(projection_days)} days: "
         f"{_format_number(projection['midpoint'])} {unit} "
         f"({_format_number(projection['minimum'])}–{_format_number(projection['maximum'])} {unit})."
+    )
+    primary_energy_projection = calculate_projection(
+        selected_df,
+        "pe",
+        int(projection_days),
+    )
+    smartphone_charges = calculate_smartphone_charges(
+        projection,
+        primary_energy_projection,
+    )
+    st.subheader("Projected energy equivalent")
+    st.metric(
+        "Full smartphone charges",
+        _format_number(smartphone_charges["midpoint"]),
+        delta=(
+            f"Range: {_format_number(smartphone_charges['minimum'])}–"
+            f"{_format_number(smartphone_charges['maximum'])}"
+        ),
+    )
+    st.caption(
+        "Combines projected energy and primary energy. One full smartphone charge "
+        "is treated as 20 Wh."
     )
 
 

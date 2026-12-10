@@ -147,3 +147,60 @@ def test_calculate_projection_uses_latest_daily_rate() -> None:
 def test_period_label_uses_last_day_for_one_day_period() -> None:
     assert app._period_label(1) == "last day"
     assert app._period_label(7) == "last 7 days"
+
+
+def test_calculate_smartphone_charges_combines_energy_and_primary_energy() -> None:
+    charges = app.calculate_smartphone_charges(
+        {"minimum": 1.0, "maximum": 2.0, "midpoint": 1.5},
+        {"minimum": 3.6, "maximum": 7.2, "midpoint": 5.4},
+    )
+
+    assert charges == {
+        "minimum": 100.0,
+        "maximum": 200.0,
+        "midpoint": 150.0,
+    }
+
+
+def test_history_graph_displays_smartphone_equivalent_regardless_of_selected_metric(monkeypatch) -> None:
+    displayed_metrics: list[tuple[str, str, str | None]] = []
+    captions: list[str] = []
+    monkeypatch.setattr(app.st, "subheader", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(
+        app.st,
+        "selectbox",
+        lambda label, options, **_kwargs: "Energy" if label == "Impact metric" else options[0],
+    )
+    monkeypatch.setattr(
+        app.st,
+        "number_input",
+        lambda *_args, **kwargs: kwargs.get("value", 365),
+    )
+    monkeypatch.setattr(app.st, "pyplot", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(app.st, "caption", lambda text: captions.append(text))
+    monkeypatch.setattr(
+        app.st,
+        "metric",
+        lambda label, value, delta=None: displayed_metrics.append((label, value, delta)),
+    )
+
+    app._display_history_graph(
+        pd.DataFrame(
+            [
+                {
+                    "estimation_id": "estimation-1",
+                    "captured_at": "2026-10-19T00:00:00Z",
+                    "metrics_period_days": 1,
+                    "impact_energy_min": 1.0,
+                    "impact_energy_max": 2.0,
+                    "impact_pe_min": 3.6,
+                    "impact_pe_max": 7.2,
+                }
+            ]
+        )
+    )
+
+    assert displayed_metrics == [
+        ("Full smartphone charges", "54750", "Range: 36500–73000")
+    ]
+    assert any("20 Wh" in caption for caption in captions)
