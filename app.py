@@ -299,7 +299,7 @@ def _display_history_graph(records_df: pd.DataFrame) -> None:
     flight_equivalents = calculate_flight_equivalents(gwp_projection)
     st.subheader("Projected GWP equivalent")
     st.metric(
-        "Pearson–Montréal economy flights",
+        "Pearson–Montréal one-way economy flights",
         _format_whole_number(flight_equivalents["midpoint"]),
         delta=(
             f"Range: {_format_whole_number(flight_equivalents['minimum'])}–"
@@ -326,7 +326,7 @@ def _display_history_graph(records_df: pd.DataFrame) -> None:
     )
     adpe_projection = calculate_projection(selected_df, "adpe", int(projection_days))
     iphone_equivalents = calculate_iphone_equivalents(adpe_projection)
-    st.subheader("Projected mineral consumption equivalent")
+    st.subheader("Projected mineral consumption")
     st.metric(
         "iPhones",
         _format_whole_number(iphone_equivalents["midpoint"]),
