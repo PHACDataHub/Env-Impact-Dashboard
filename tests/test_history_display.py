@@ -178,6 +178,14 @@ def test_calculate_olympic_pool_equivalents_uses_2_5_million_litres_per_pool() -
     assert pools == {"minimum": 1.0, "maximum": 3.0, "midpoint": 2.0}
 
 
+def test_calculate_iphone_equivalents_uses_0_0035_kg_sbeq_per_iphone() -> None:
+    iphones = app.calculate_iphone_equivalents(
+        {"minimum": 0.0035, "maximum": 0.0105, "midpoint": 0.007}
+    )
+
+    assert iphones == {"minimum": 1.0, "maximum": 3.0, "midpoint": 2.0}
+
+
 def test_format_whole_number_rounds_and_adds_thousands_separators() -> None:
     assert app._format_whole_number(54749.6) == "54,750"
     assert app._format_whole_number(36500.4) == "36,500"
@@ -221,6 +229,8 @@ def test_history_graph_displays_smartphone_equivalent_regardless_of_selected_met
                     "impact_pe_max": 7.2,
                     "impact_wcf_min": 2_500_000.0,
                     "impact_wcf_max": 7_500_000.0,
+                    "impact_adpe_min": 0.0035,
+                    "impact_adpe_max": 0.0105,
                 }
             ]
         )
@@ -230,7 +240,9 @@ def test_history_graph_displays_smartphone_equivalent_regardless_of_selected_met
         ("Full smartphone charges", "54,750", "Range: 36,500–73,000"),
         ("Pearson–Montréal economy flights", "730", "Range: 365–1,095"),
         ("Olympic pools", "730", "Range: 365–1,095"),
+        ("iPhones", "730", "Range: 365–1,095"),
     ]
     assert any("20 Wh" in caption for caption in captions)
     assert any("180 kgCO2eq" in caption for caption in captions)
     assert any("2.5 million litres" in caption for caption in captions)
+    assert any("0.0035 kg Sb eq" in caption for caption in captions)

@@ -42,6 +42,7 @@ SMARTPHONE_CHARGE_KWH = 0.02
 PRIMARY_ENERGY_MJ_PER_KWH = 3.6
 PEARSON_MONTREAL_FLIGHT_KGCO2EQ = 180.0
 OLYMPIC_POOL_LITRES = 2_500_000.0
+IPHONE_ADPE_KG_SBEQ = 0.0035
 
 
 st.set_page_config(page_title="Environment Impact Dashboard", layout="wide")
@@ -180,6 +181,14 @@ def calculate_olympic_pool_equivalents(water_projection: dict[str, float]) -> di
     }
 
 
+def calculate_iphone_equivalents(adpe_projection: dict[str, float]) -> dict[str, float]:
+    """Convert projected mineral consumption into iPhone equivalents."""
+    return {
+        bound: adpe_projection[bound] / IPHONE_ADPE_KG_SBEQ
+        for bound in ("minimum", "maximum", "midpoint")
+    }
+
+
 def _display_history_graph(records_df: pd.DataFrame) -> None:
     graph_df = transform_history_for_graph(records_df)
     estimation_options = graph_df["display_id"].drop_duplicates().tolist()
@@ -314,6 +323,20 @@ def _display_history_graph(records_df: pd.DataFrame) -> None:
     )
     st.caption(
         "One Olympic pool is treated as 2.5 million litres of water."
+    )
+    adpe_projection = calculate_projection(selected_df, "adpe", int(projection_days))
+    iphone_equivalents = calculate_iphone_equivalents(adpe_projection)
+    st.subheader("Projected mineral consumption equivalent")
+    st.metric(
+        "iPhones",
+        _format_whole_number(iphone_equivalents["midpoint"]),
+        delta=(
+            f"Range: {_format_whole_number(iphone_equivalents['minimum'])}–"
+            f"{_format_whole_number(iphone_equivalents['maximum'])}"
+        ),
+    )
+    st.caption(
+        "One iPhone is treated as 0.0035 kg Sb eq of mineral consumption."
     )
 
 
