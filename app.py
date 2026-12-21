@@ -39,6 +39,7 @@ from storage import RecordStore
 EXCLUDED_PROVIDERS = {"cohere", "mistralai", "mistral"}
 CANADIAN_EST = timezone(timedelta(hours=-5))
 SMARTPHONE_CHARGE_KWH = 0.02
+LAPTOP_CHARGE_KWH = 0.06
 PRIMARY_ENERGY_MJ_PER_KWH = 3.6
 PEARSON_MONTREAL_FLIGHT_KGCO2EQ = 180.0
 OLYMPIC_POOL_LITRES = 2_500_000.0
@@ -169,6 +170,27 @@ def calculate_smartphone_charges(
     }
 
 
+def format_energy_equivalent(charges: dict[str, float]) -> tuple[str, str, str]:
+    """Format projected energy as smartphone or laptop charges."""
+    if charges["midpoint"] > 9999:
+        laptop_charges = {
+            bound: value * SMARTPHONE_CHARGE_KWH / LAPTOP_CHARGE_KWH
+            for bound, value in charges.items()
+        }
+        return (
+            "Full laptop charges",
+            _format_whole_number(laptop_charges["midpoint"]),
+            f"Range: {_format_whole_number(laptop_charges['minimum'])}–"
+            f"{_format_whole_number(laptop_charges['maximum'])}",
+        )
+    return (
+        "Full smartphone charges",
+        _format_whole_number(charges["midpoint"]),
+        f"Range: {_format_whole_number(charges['minimum'])}–"
+        f"{_format_whole_number(charges['maximum'])}",
+    )
+
+
 def calculate_flight_equivalents(gwp_projection: dict[str, float]) -> dict[str, float]:
     """Convert projected GWP into Pearson-to-Montréal economy flight equivalents."""
     return {
@@ -286,18 +308,19 @@ def _display_history_graph(records_df: pd.DataFrame) -> None:
         projection,
         primary_energy_projection,
     )
+    energy_equivalent_label, energy_equivalent_value, energy_equivalent_delta = format_energy_equivalent(
+        smartphone_charges
+    )
     st.subheader("Projected energy equivalent")
     st.metric(
-        "Full smartphone charges",
-        _format_whole_number(smartphone_charges["midpoint"]),
-        delta=(
-            f"Range: {_format_whole_number(smartphone_charges['minimum'])}–"
-            f"{_format_whole_number(smartphone_charges['maximum'])}"
-        ),
+        energy_equivalent_label,
+        energy_equivalent_value,
+        delta=energy_equivalent_delta,
     )
     st.caption(
         "Combines projected energy and primary energy. One full smartphone charge "
-        "is treated as 20 Wh."
+        "is treated as 20 Wh; projections above 9,999 smartphone charges are shown "
+        "as full laptop charges, treated as 60 Wh each."
     )
     gwp_projection = calculate_projection(selected_df, "gwp", int(projection_days))
     flight_equivalents = calculate_flight_equivalents(gwp_projection)

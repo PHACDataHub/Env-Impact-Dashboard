@@ -169,6 +169,18 @@ def test_calculate_smartphone_charges_combines_energy_and_primary_energy() -> No
     }
 
 
+def test_format_energy_equivalent_switches_to_laptop_charges_above_9999() -> None:
+    assert app.format_energy_equivalent(
+        {"minimum": 9000.0, "maximum": 12000.0, "midpoint": 10000.0}
+    ) == ("Full laptop charges", "3,333", "Range: 3,000–4,000")
+
+
+def test_format_energy_equivalent_keeps_smartphone_charges_at_9999() -> None:
+    assert app.format_energy_equivalent(
+        {"minimum": 9000.0, "maximum": 9999.0, "midpoint": 9999.0}
+    ) == ("Full smartphone charges", "9,999", "Range: 9,000–9,999")
+
+
 def test_calculate_flight_equivalents_uses_180_kgco2eq_per_flight() -> None:
     flights = app.calculate_flight_equivalents(
         {"minimum": 180.0, "maximum": 540.0, "midpoint": 360.0}
@@ -244,7 +256,7 @@ def test_history_graph_displays_smartphone_equivalent_regardless_of_selected_met
     )
 
     assert displayed_metrics == [
-        ("Full smartphone charges", "54,750", "Range: 36,500–73,000"),
+        ("Full laptop charges", "18,250", "Range: 12,167–24,333"),
         ("Pearson–Montréal one-way economy flights", "730", "Range: 365–1,095"),
         ("Olympic pools", "730", "Range: 365–1,095"),
         ("iPhones", "730", "Range: 365–1,095"),
