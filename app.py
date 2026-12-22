@@ -44,7 +44,7 @@ PRIMARY_ENERGY_MJ_PER_KWH = 3.6
 PEARSON_MONTREAL_FLIGHT_KGCO2EQ = 180.0
 GASOLINE_CAR_KGCO2EQ_PER_KM = 0.24
 OLYMPIC_POOL_LITRES = 2_500_000.0
-HOUSEHOLD_ANNUAL_WATER_LITRES = 100_000.0
+HOUSEHOLD_DAILY_WATER_LITRES = 1_000.0
 WATER_CUP_LITRES = 0.25
 IPHONE_ADPE_KG_SBEQ = 0.0035
 ALUMINUM_CAN_ADPE_KG_SBEQ = 0.000002
@@ -243,10 +243,10 @@ def format_water_equivalent(water_projection: dict[str, float]) -> tuple[str, st
     """Format projected water as cups, household usage, or Olympic pools."""
     pool_equivalents = calculate_olympic_pool_equivalents(water_projection)
     household_equivalents = {
-        bound: water_projection[bound] / HOUSEHOLD_ANNUAL_WATER_LITRES
+        bound: water_projection[bound] / HOUSEHOLD_DAILY_WATER_LITRES
         for bound in ("minimum", "maximum", "midpoint")
     }
-    if household_equivalents["midpoint"] < 1:
+    if household_equivalents["midpoint"] < 2:
         cups = {
             bound: value / WATER_CUP_LITRES
             for bound, value in water_projection.items()
@@ -259,7 +259,7 @@ def format_water_equivalent(water_projection: dict[str, float]) -> tuple[str, st
         )
     if pool_equivalents["midpoint"] < 2:
         return (
-            "4-person households' annual water usage",
+            "4-person households' daily water usage",
             _format_projected_value(household_equivalents["midpoint"]),
             f"Range: {_format_whole_number(household_equivalents['minimum'])}–"
             f"{_format_whole_number(household_equivalents['maximum'])}",
@@ -436,7 +436,9 @@ def _display_history_graph(records_df: pd.DataFrame) -> None:
     )
     st.caption(
         "One Olympic pool is treated as 2.5 million litres of water; projections "
-        "below 2 pools are shown as cups of water, treated as 0.25 litres per cup."
+        "below 2 pools are shown as 4-person households' daily water usage, "
+        "treated as 1,000 litres per day; projections below 2 households are "
+        "shown as cups of water, treated as 0.25 litres per cup."
     )
     adpe_projection = calculate_projection(selected_df, "adpe", int(projection_days))
     adpe_equivalent_label, adpe_equivalent_value, adpe_equivalent_delta = format_adpe_equivalent(

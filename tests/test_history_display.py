@@ -195,14 +195,14 @@ def test_calculate_olympic_pool_equivalents_uses_2_5_million_litres_per_pool() -
 
 def test_format_water_equivalent_switches_to_cups_below_two_households() -> None:
     assert app.format_water_equivalent(
-        {"minimum": 25_000.0, "maximum": 75_000.0, "midpoint": 75_000.0}
-    ) == ("Cups of water", "300,000", "Range: 100,000–300,000")
+        {"minimum": 250.0, "maximum": 750.0, "midpoint": 750.0}
+    ) == ("Cups of water", "3,000", "Range: 1,000–3,000")
 
 
 def test_format_water_equivalent_switches_to_households_between_cups_and_pools() -> None:
     assert app.format_water_equivalent(
         {"minimum": 100_000.0, "maximum": 300_000.0, "midpoint": 200_000.0}
-    ) == ("4-person households' annual water usage", "2", "Range: 1–3")
+    ) == ("4-person households' daily water usage", "200", "Range: 100–300")
 
 
 def test_format_water_equivalent_keeps_olympic_pools_at_two() -> None:
