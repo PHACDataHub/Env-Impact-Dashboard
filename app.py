@@ -91,6 +91,12 @@ def _format_whole_number(value: float | int | None) -> str:
     return f"{float(value):,.0f}"
 
 
+def _format_projected_value(value: float | int | None) -> str:
+    if value is None:
+        return "Not available"
+    return f"{float(value):,.3f}"
+
+
 def _format_range(record: ImpactRecord, prefix: str, unit: str) -> str:
     min_value = getattr(record, f"impact_{prefix}_min")
     max_value = getattr(record, f"impact_{prefix}_max")
@@ -181,15 +187,15 @@ def format_energy_equivalent(charges: dict[str, float]) -> tuple[str, str, str]:
         }
         return (
             "Full laptop charges",
-            _format_whole_number(laptop_charges["midpoint"]),
-            f"Range: {_format_whole_number(laptop_charges['minimum'])}–"
-            f"{_format_whole_number(laptop_charges['maximum'])}",
+            _format_projected_value(laptop_charges["midpoint"]),
+            f"Range: {_format_projected_value(laptop_charges['minimum'])}–"
+            f"{_format_projected_value(laptop_charges['maximum'])}",
         )
     return (
         "Full smartphone charges",
-        _format_whole_number(charges["midpoint"]),
-        f"Range: {_format_whole_number(charges['minimum'])}–"
-        f"{_format_whole_number(charges['maximum'])}",
+        _format_projected_value(charges["midpoint"]),
+        f"Range: {_format_projected_value(charges['minimum'])}–"
+        f"{_format_projected_value(charges['maximum'])}",
     )
 
 
@@ -211,15 +217,15 @@ def format_gwp_equivalent(gwp_projection: dict[str, float]) -> tuple[str, str, s
         }
         return (
             "Kilometres driven by gasoline car",
-            _format_whole_number(kilometres["midpoint"]),
-            f"Range: {_format_whole_number(kilometres['minimum'])}–"
-            f"{_format_whole_number(kilometres['maximum'])}",
+            _format_projected_value(kilometres["midpoint"]),
+            f"Range: {_format_projected_value(kilometres['minimum'])}–"
+            f"{_format_projected_value(kilometres['maximum'])}",
         )
     return (
         "Pearson–Montréal one-way economy flights",
-        _format_whole_number(flight_equivalents["midpoint"]),
-        f"Range: {_format_whole_number(flight_equivalents['minimum'])}–"
-        f"{_format_whole_number(flight_equivalents['maximum'])}",
+        _format_projected_value(flight_equivalents["midpoint"]),
+        f"Range: {_format_projected_value(flight_equivalents['minimum'])}–"
+        f"{_format_projected_value(flight_equivalents['maximum'])}",
     )
 
 
@@ -241,15 +247,15 @@ def format_water_equivalent(water_projection: dict[str, float]) -> tuple[str, st
         }
         return (
             "4-person households' annual water usage",
-            _format_whole_number(household_usage["midpoint"]),
-            f"Range: {_format_whole_number(household_usage['minimum'])}–"
-            f"{_format_whole_number(household_usage['maximum'])}",
+            _format_projected_value(household_usage["midpoint"]),
+            f"Range: {_format_projected_value(household_usage['minimum'])}–"
+            f"{_format_projected_value(household_usage['maximum'])}",
         )
     return (
         "Olympic pools",
-        _format_whole_number(pool_equivalents["midpoint"]),
-        f"Range: {_format_whole_number(pool_equivalents['minimum'])}–"
-        f"{_format_whole_number(pool_equivalents['maximum'])}",
+        _format_projected_value(pool_equivalents["midpoint"]),
+        f"Range: {_format_projected_value(pool_equivalents['minimum'])}–"
+        f"{_format_projected_value(pool_equivalents['maximum'])}",
     )
 
 
@@ -342,8 +348,8 @@ def _display_history_graph(records_df: pd.DataFrame) -> None:
         f"{_format_number(latest_midpoint)} {unit} "
         f"({_format_number(latest_minimum)}–{_format_number(latest_maximum)} {unit}). "
         f"Projected next {int(projection_days)} days: "
-        f"{_format_number(projection['midpoint'])} {unit} "
-        f"({_format_number(projection['minimum'])}–{_format_number(projection['maximum'])} {unit})."
+        f"{_format_projected_value(projection['midpoint'])} {unit} "
+        f"({_format_projected_value(projection['minimum'])}–{_format_projected_value(projection['maximum'])} {unit})."
     )
     primary_energy_projection = calculate_projection(
         selected_df,
@@ -403,10 +409,10 @@ def _display_history_graph(records_df: pd.DataFrame) -> None:
     st.subheader("Projected mineral consumption")
     st.metric(
         "iPhones",
-        _format_whole_number(iphone_equivalents["midpoint"]),
+        _format_projected_value(iphone_equivalents["midpoint"]),
         delta=(
-            f"Range: {_format_whole_number(iphone_equivalents['minimum'])}–"
-            f"{_format_whole_number(iphone_equivalents['maximum'])}"
+            f"Range: {_format_projected_value(iphone_equivalents['minimum'])}–"
+            f"{_format_projected_value(iphone_equivalents['maximum'])}"
         ),
     )
     st.caption(
