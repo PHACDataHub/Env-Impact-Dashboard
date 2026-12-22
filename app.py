@@ -44,6 +44,7 @@ PRIMARY_ENERGY_MJ_PER_KWH = 3.6
 PEARSON_MONTREAL_FLIGHT_KGCO2EQ = 180.0
 GASOLINE_CAR_KGCO2EQ_PER_KM = 0.24
 OLYMPIC_POOL_LITRES = 2_500_000.0
+HOUSEHOLD_ANNUAL_WATER_LITRES = 100_000.0
 WATER_CUP_LITRES = 0.25
 IPHONE_ADPE_KG_SBEQ = 0.0035
 ALUMINUM_CAN_ADPE_KG_SBEQ = 0.000002
@@ -239,9 +240,13 @@ def calculate_olympic_pool_equivalents(water_projection: dict[str, float]) -> di
 
 
 def format_water_equivalent(water_projection: dict[str, float]) -> tuple[str, str, str]:
-    """Format projected water as Olympic pools or cups."""
+    """Format projected water as cups, household usage, or Olympic pools."""
     pool_equivalents = calculate_olympic_pool_equivalents(water_projection)
-    if pool_equivalents["midpoint"] < 2:
+    household_equivalents = {
+        bound: water_projection[bound] / HOUSEHOLD_ANNUAL_WATER_LITRES
+        for bound in ("minimum", "maximum", "midpoint")
+    }
+    if household_equivalents["midpoint"] < 1:
         cups = {
             bound: value / WATER_CUP_LITRES
             for bound, value in water_projection.items()
@@ -251,6 +256,13 @@ def format_water_equivalent(water_projection: dict[str, float]) -> tuple[str, st
             _format_projected_value(cups["midpoint"]),
             f"Range: {_format_whole_number(cups['minimum'])}–"
             f"{_format_whole_number(cups['maximum'])}",
+        )
+    if pool_equivalents["midpoint"] < 2:
+        return (
+            "4-person households' annual water usage",
+            _format_projected_value(household_equivalents["midpoint"]),
+            f"Range: {_format_whole_number(household_equivalents['minimum'])}–"
+            f"{_format_whole_number(household_equivalents['maximum'])}",
         )
     return (
         "Olympic pools",
@@ -443,38 +455,12 @@ def _display_history_graph(records_df: pd.DataFrame) -> None:
     )
 
 
-def _display_normalized_payload(parsed_payload: ParsedInferencePayload, heading: str) -> None:
-    st.caption(heading)
-    payload_cols = st.columns(2)
-    payload_cols[0].metric("Source", parsed_payload.runtime_vendor)
-    payload_cols[1].metric("Output tokens", _format_number(parsed_payload.output_tokens))
-    for message in parsed_payload.parse_messages:
-        st.caption(f"• {message}")
-
-
-def _summarize_history(records_df: pd.DataFrame) -> None:
-    st.subheader("Saved history")
-    if records_df.empty:
-        st.info("No impact records saved yet.")
-        return
-
+def _prepare_history_summary(records_df: pd.DataFrame) -> pd.DataFrame:
     history_columns = [
-        "estimation_id",
-        "captured_at",
-        "metrics_period_days",
-        "runtime_vendor",
-        "eco_provider",
-        "eco_model_name",
-        "output_tokens",
-        "impact_gwp_min",
-        "impact_gwp_max",
-        "impact_energy_min",
-        "impact_energy_max",
-        "impact_adpe_min",
-        "impact_adpe_max",
-        "impact_pe_min",
-        "impact_pe_max",
-        "impact_wcf_min",
+        "estimation_id", "captured_at", "metrics_period_days", "runtime_vendor",
+        "eco_provider", "eco_model_name", "output_tokens", "impact_gwp_min",
+        "impact_gwp_max", "impact_energy_min", "impact_energy_max", "impact_adpe_min",
+        "impact_adpe_max", "impact_pe_min", "impact_pe_max", "impact_wcf_min",
         "impact_wcf_max",
     ]
     history_df = records_df[history_columns].copy()
@@ -491,39 +477,38 @@ def _summarize_history(records_df: pd.DataFrame) -> None:
     history_df = history_df.rename(columns={"runtime_vendor": "runtime"})
     history_df.insert(1, "runtime", history_df.pop("runtime"))
     rename_map = {
-        "history_id": "ID",
-        "metrics_period_days": "Metrics period (days)",
-        "runtime": "Runtime",
-        "eco_provider": "Provider",
-        "eco_model_name": "Model",
-        "output_tokens": "Output tokens",
-        "impact_gwp_min": "GWP min (kgCO2eq)",
-        "impact_gwp_max": "GWP max (kgCO2eq)",
-        "impact_energy_min": "Energy min (kWh)",
-        "impact_energy_max": "Energy max (kWh)",
-        "impact_adpe_min": "ADPe min (kgSbeq)",
-        "impact_adpe_max": "ADPe max (kgSbeq)",
-        "impact_pe_min": "Primary energy min (MJ)",
-        "impact_pe_max": "Primary energy max (MJ)",
-        "impact_wcf_min": "Water min (L)",
+        "history_id": "ID", "metrics_period_days": "Metrics period (days)",
+        "runtime": "Runtime", "eco_provider": "Provider", "eco_model_name": "Model",
+        "output_tokens": "Output tokens", "impact_gwp_min": "GWP min (kgCO2eq)",
+        "impact_gwp_max": "GWP max (kgCO2eq)", "impact_energy_min": "Energy min (kWh)",
+        "impact_energy_max": "Energy max (kWh)", "impact_adpe_min": "ADPe min (kgSbeq)",
+        "impact_adpe_max": "ADPe max (kgSbeq)", "impact_pe_min": "Primary energy min (MJ)",
+        "impact_pe_max": "Primary energy max (MJ)", "impact_wcf_min": "Water min (L)",
         "impact_wcf_max": "Water max (L)",
     }
-    for column in [
-        "impact_gwp_min",
-        "impact_gwp_max",
-        "impact_energy_min",
-        "impact_energy_max",
-        "impact_adpe_min",
-        "impact_adpe_max",
-        "impact_pe_min",
-        "impact_pe_max",
-        "impact_wcf_min",
-        "impact_wcf_max",
-    ]:
+    metric_columns = [column for column in history_df if column.startswith("impact_")]
+    for column in metric_columns:
         history_df[column] = history_df[column].map(_format_number)
+    return history_df.rename(columns=rename_map)
+
+
+def _display_normalized_payload(parsed_payload: ParsedInferencePayload, heading: str) -> None:
+    st.caption(heading)
+    payload_cols = st.columns(2)
+    payload_cols[0].metric("Source", parsed_payload.runtime_vendor)
+    payload_cols[1].metric("Output tokens", _format_number(parsed_payload.output_tokens))
+    for message in parsed_payload.parse_messages:
+        st.caption(f"• {message}")
+
+
+def _summarize_history(records_df: pd.DataFrame) -> None:
+    st.subheader("Saved history")
+    if records_df.empty:
+        st.info("No impact records saved yet.")
+        return
 
     st.dataframe(
-        history_df.rename(columns=rename_map),
+        _prepare_history_summary(records_df),
         width="stretch",
         hide_index=True,
     )
