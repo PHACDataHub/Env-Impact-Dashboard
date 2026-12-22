@@ -44,8 +44,9 @@ PRIMARY_ENERGY_MJ_PER_KWH = 3.6
 PEARSON_MONTREAL_FLIGHT_KGCO2EQ = 180.0
 GASOLINE_CAR_KGCO2EQ_PER_KM = 0.24
 OLYMPIC_POOL_LITRES = 2_500_000.0
-HOUSEHOLD_ANNUAL_WATER_LITRES = 100_000.0
+WATER_CUP_LITRES = 0.25
 IPHONE_ADPE_KG_SBEQ = 0.0035
+ALUMINUM_CAN_ADPE_KG_SBEQ = 0.000002
 
 
 st.set_page_config(page_title="Environment Impact Dashboard", layout="wide")
@@ -94,7 +95,7 @@ def _format_whole_number(value: float | int | None) -> str:
 def _format_projected_value(value: float | int | None) -> str:
     if value is None:
         return "Not available"
-    return f"{float(value):,.3f}"
+    return f"{float(value):,.3f}".rstrip("0").rstrip(".")
 
 
 def _format_range(record: ImpactRecord, prefix: str, unit: str) -> str:
@@ -187,9 +188,9 @@ def format_energy_equivalent(charges: dict[str, float]) -> tuple[str, str, str]:
         }
         return (
             "Full laptop charges",
-            _format_projected_value(laptop_charges["midpoint"]),
-            f"Range: {_format_projected_value(laptop_charges['minimum'])}–"
-            f"{_format_projected_value(laptop_charges['maximum'])}",
+            _format_whole_number(laptop_charges["midpoint"]),
+            f"Range: {_format_whole_number(laptop_charges['minimum'])}–"
+            f"{_format_whole_number(laptop_charges['maximum'])}",
         )
     return (
         "Full smartphone charges",
@@ -238,24 +239,24 @@ def calculate_olympic_pool_equivalents(water_projection: dict[str, float]) -> di
 
 
 def format_water_equivalent(water_projection: dict[str, float]) -> tuple[str, str, str]:
-    """Format projected water as Olympic pools or household annual usage."""
+    """Format projected water as Olympic pools or cups."""
     pool_equivalents = calculate_olympic_pool_equivalents(water_projection)
     if pool_equivalents["midpoint"] < 2:
-        household_usage = {
-            bound: value / HOUSEHOLD_ANNUAL_WATER_LITRES
+        cups = {
+            bound: value / WATER_CUP_LITRES
             for bound, value in water_projection.items()
         }
         return (
-            "4-person households' annual water usage",
-            _format_projected_value(household_usage["midpoint"]),
-            f"Range: {_format_projected_value(household_usage['minimum'])}–"
-            f"{_format_projected_value(household_usage['maximum'])}",
+            "Cups of water",
+            _format_projected_value(cups["midpoint"]),
+            f"Range: {_format_whole_number(cups['minimum'])}–"
+            f"{_format_whole_number(cups['maximum'])}",
         )
     return (
         "Olympic pools",
         _format_projected_value(pool_equivalents["midpoint"]),
-        f"Range: {_format_projected_value(pool_equivalents['minimum'])}–"
-        f"{_format_projected_value(pool_equivalents['maximum'])}",
+        f"Range: {_format_whole_number(pool_equivalents['minimum'])}–"
+        f"{_format_whole_number(pool_equivalents['maximum'])}",
     )
 
 
@@ -265,6 +266,28 @@ def calculate_iphone_equivalents(adpe_projection: dict[str, float]) -> dict[str,
         bound: adpe_projection[bound] / IPHONE_ADPE_KG_SBEQ
         for bound in ("minimum", "maximum", "midpoint")
     }
+
+
+def format_adpe_equivalent(adpe_projection: dict[str, float]) -> tuple[str, str, str]:
+    """Format projected mineral consumption as iPhones or aluminum cans."""
+    iphone_equivalents = calculate_iphone_equivalents(adpe_projection)
+    if iphone_equivalents["midpoint"] < 2:
+        aluminum_cans = {
+            bound: value / ALUMINUM_CAN_ADPE_KG_SBEQ
+            for bound, value in adpe_projection.items()
+        }
+        return (
+            "Aluminum cans",
+            _format_projected_value(aluminum_cans["midpoint"]),
+            f"Range: {_format_whole_number(aluminum_cans['minimum'])}–"
+            f"{_format_whole_number(aluminum_cans['maximum'])}",
+        )
+    return (
+        "iPhones",
+        _format_projected_value(iphone_equivalents["midpoint"]),
+        f"Range: {_format_whole_number(iphone_equivalents['minimum'])}–"
+        f"{_format_whole_number(iphone_equivalents['maximum'])}",
+    )
 
 
 def _display_history_graph(records_df: pd.DataFrame) -> None:
@@ -401,22 +424,22 @@ def _display_history_graph(records_df: pd.DataFrame) -> None:
     )
     st.caption(
         "One Olympic pool is treated as 2.5 million litres of water; projections "
-        "below 2 pools are shown as 4-person households' annual water usage, "
-        "treated as 100,000 litres per year."
+        "below 2 pools are shown as cups of water, treated as 0.25 litres per cup."
     )
     adpe_projection = calculate_projection(selected_df, "adpe", int(projection_days))
-    iphone_equivalents = calculate_iphone_equivalents(adpe_projection)
+    adpe_equivalent_label, adpe_equivalent_value, adpe_equivalent_delta = format_adpe_equivalent(
+        adpe_projection
+    )
     st.subheader("Projected mineral consumption")
     st.metric(
-        "iPhones",
-        _format_projected_value(iphone_equivalents["midpoint"]),
-        delta=(
-            f"Range: {_format_projected_value(iphone_equivalents['minimum'])}–"
-            f"{_format_projected_value(iphone_equivalents['maximum'])}"
-        ),
+        adpe_equivalent_label,
+        adpe_equivalent_value,
+        delta=adpe_equivalent_delta,
     )
     st.caption(
-        "One iPhone is treated as 0.0035 kg Sb eq of mineral consumption."
+        "One iPhone is treated as 0.0035 kg Sb eq of mineral consumption; "
+        "projections below 2 iPhones are shown as aluminum cans, treated as "
+        "0.000002 kg Sb eq per can."
     )
 
 
