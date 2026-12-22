@@ -42,7 +42,9 @@ SMARTPHONE_CHARGE_KWH = 0.02
 LAPTOP_CHARGE_KWH = 0.06
 PRIMARY_ENERGY_MJ_PER_KWH = 3.6
 PEARSON_MONTREAL_FLIGHT_KGCO2EQ = 180.0
+GASOLINE_CAR_KGCO2EQ_PER_KM = 0.24
 OLYMPIC_POOL_LITRES = 2_500_000.0
+HOUSEHOLD_ANNUAL_WATER_LITRES = 100_000.0
 IPHONE_ADPE_KG_SBEQ = 0.0035
 
 
@@ -199,12 +201,56 @@ def calculate_flight_equivalents(gwp_projection: dict[str, float]) -> dict[str, 
     }
 
 
+def format_gwp_equivalent(gwp_projection: dict[str, float]) -> tuple[str, str, str]:
+    """Format projected GWP as flights or gasoline-car kilometres."""
+    flight_equivalents = calculate_flight_equivalents(gwp_projection)
+    if flight_equivalents["midpoint"] < 2:
+        kilometres = {
+            bound: value / GASOLINE_CAR_KGCO2EQ_PER_KM
+            for bound, value in gwp_projection.items()
+        }
+        return (
+            "Kilometres driven by gasoline car",
+            _format_whole_number(kilometres["midpoint"]),
+            f"Range: {_format_whole_number(kilometres['minimum'])}–"
+            f"{_format_whole_number(kilometres['maximum'])}",
+        )
+    return (
+        "Pearson–Montréal one-way economy flights",
+        _format_whole_number(flight_equivalents["midpoint"]),
+        f"Range: {_format_whole_number(flight_equivalents['minimum'])}–"
+        f"{_format_whole_number(flight_equivalents['maximum'])}",
+    )
+
+
 def calculate_olympic_pool_equivalents(water_projection: dict[str, float]) -> dict[str, float]:
     """Convert projected water consumption into Olympic-pool equivalents."""
     return {
         bound: water_projection[bound] / OLYMPIC_POOL_LITRES
         for bound in ("minimum", "maximum", "midpoint")
     }
+
+
+def format_water_equivalent(water_projection: dict[str, float]) -> tuple[str, str, str]:
+    """Format projected water as Olympic pools or household annual usage."""
+    pool_equivalents = calculate_olympic_pool_equivalents(water_projection)
+    if pool_equivalents["midpoint"] < 2:
+        household_usage = {
+            bound: value / HOUSEHOLD_ANNUAL_WATER_LITRES
+            for bound, value in water_projection.items()
+        }
+        return (
+            "4-person households' annual water usage",
+            _format_whole_number(household_usage["midpoint"]),
+            f"Range: {_format_whole_number(household_usage['minimum'])}–"
+            f"{_format_whole_number(household_usage['maximum'])}",
+        )
+    return (
+        "Olympic pools",
+        _format_whole_number(pool_equivalents["midpoint"]),
+        f"Range: {_format_whole_number(pool_equivalents['minimum'])}–"
+        f"{_format_whole_number(pool_equivalents['maximum'])}",
+    )
 
 
 def calculate_iphone_equivalents(adpe_projection: dict[str, float]) -> dict[str, float]:
@@ -323,33 +369,34 @@ def _display_history_graph(records_df: pd.DataFrame) -> None:
         "as full laptop charges, treated as 60 Wh each."
     )
     gwp_projection = calculate_projection(selected_df, "gwp", int(projection_days))
-    flight_equivalents = calculate_flight_equivalents(gwp_projection)
+    gwp_equivalent_label, gwp_equivalent_value, gwp_equivalent_delta = format_gwp_equivalent(
+        gwp_projection
+    )
     st.subheader("Projected GWP equivalent")
     st.metric(
-        "Pearson–Montréal one-way economy flights",
-        _format_whole_number(flight_equivalents["midpoint"]),
-        delta=(
-            f"Range: {_format_whole_number(flight_equivalents['minimum'])}–"
-            f"{_format_whole_number(flight_equivalents['maximum'])}"
-        ),
+        gwp_equivalent_label,
+        gwp_equivalent_value,
+        delta=gwp_equivalent_delta,
     )
     st.caption(
         "One one-way economy flight from Toronto Pearson to Montréal–Trudeau "
-        "is treated as 180 kgCO2eq."
+        "is treated as 180 kgCO2eq; projections below 2 flights are shown as "
+        "kilometres driven by a gasoline car, treated as 0.24 kgCO2eq per km."
     )
     water_projection = calculate_projection(selected_df, "wcf", int(projection_days))
-    olympic_pool_equivalents = calculate_olympic_pool_equivalents(water_projection)
+    water_equivalent_label, water_equivalent_value, water_equivalent_delta = format_water_equivalent(
+        water_projection
+    )
     st.subheader("Projected water equivalent")
     st.metric(
-        "Olympic pools",
-        _format_whole_number(olympic_pool_equivalents["midpoint"]),
-        delta=(
-            f"Range: {_format_whole_number(olympic_pool_equivalents['minimum'])}–"
-            f"{_format_whole_number(olympic_pool_equivalents['maximum'])}"
-        ),
+        water_equivalent_label,
+        water_equivalent_value,
+        delta=water_equivalent_delta,
     )
     st.caption(
-        "One Olympic pool is treated as 2.5 million litres of water."
+        "One Olympic pool is treated as 2.5 million litres of water; projections "
+        "below 2 pools are shown as 4-person households' annual water usage, "
+        "treated as 100,000 litres per year."
     )
     adpe_projection = calculate_projection(selected_df, "adpe", int(projection_days))
     iphone_equivalents = calculate_iphone_equivalents(adpe_projection)

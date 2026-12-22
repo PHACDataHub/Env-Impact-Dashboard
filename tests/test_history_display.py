@@ -189,12 +189,36 @@ def test_calculate_flight_equivalents_uses_180_kgco2eq_per_flight() -> None:
     assert flights == {"minimum": 1.0, "maximum": 3.0, "midpoint": 2.0}
 
 
+def test_format_gwp_equivalent_switches_to_gasoline_car_kilometres_below_two_flights() -> None:
+    assert app.format_gwp_equivalent(
+        {"minimum": 18.0, "maximum": 54.0, "midpoint": 36.0}
+    ) == ("Kilometres driven by gasoline car", "150", "Range: 75–225")
+
+
+def test_format_gwp_equivalent_keeps_flights_at_two() -> None:
+    assert app.format_gwp_equivalent(
+        {"minimum": 180.0, "maximum": 540.0, "midpoint": 360.0}
+    ) == ("Pearson–Montréal one-way economy flights", "2", "Range: 1–3")
+
+
 def test_calculate_olympic_pool_equivalents_uses_2_5_million_litres_per_pool() -> None:
     pools = app.calculate_olympic_pool_equivalents(
         {"minimum": 2_500_000.0, "maximum": 7_500_000.0, "midpoint": 5_000_000.0}
     )
 
     assert pools == {"minimum": 1.0, "maximum": 3.0, "midpoint": 2.0}
+
+
+def test_format_water_equivalent_switches_to_household_usage_below_two_pools() -> None:
+    assert app.format_water_equivalent(
+        {"minimum": 100_000.0, "maximum": 300_000.0, "midpoint": 200_000.0}
+    ) == ("4-person households' annual water usage", "2", "Range: 1–3")
+
+
+def test_format_water_equivalent_keeps_olympic_pools_at_two() -> None:
+    assert app.format_water_equivalent(
+        {"minimum": 2_500_000.0, "maximum": 7_500_000.0, "midpoint": 5_000_000.0}
+    ) == ("Olympic pools", "2", "Range: 1–3")
 
 
 def test_calculate_iphone_equivalents_uses_0_0035_kg_sbeq_per_iphone() -> None:
@@ -258,7 +282,7 @@ def test_history_graph_displays_smartphone_equivalent_regardless_of_selected_met
     assert displayed_metrics == [
         ("Full laptop charges", "18,250", "Range: 12,167–24,333"),
         ("Pearson–Montréal one-way economy flights", "730", "Range: 365–1,095"),
-        ("Olympic pools", "730", "Range: 365–1,095"),
+        ("4-person households' annual water usage", "18,250", "Range: 9,125–27,375"),
         ("iPhones", "730", "Range: 365–1,095"),
     ]
     assert any("20 Wh" in caption for caption in captions)
