@@ -5,14 +5,7 @@ import app
 
 
 def test_saved_history_uses_unique_display_columns(monkeypatch) -> None:
-    displayed: list[pd.DataFrame] = []
-    monkeypatch.setattr(app.st, "subheader", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(app.st, "dataframe", lambda frame, **_kwargs: displayed.append(frame))
-    monkeypatch.setattr(app.st, "selectbox", lambda label, options, **_kwargs: options[0])
-    monkeypatch.setattr(app.st, "pyplot", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(app.st, "number_input", lambda *_args, **kwargs: kwargs.get("value", 365))
-
-    app._summarize_history(
+    displayed = app._prepare_history_summary(
         pd.DataFrame(
             [
                 {
@@ -38,25 +31,17 @@ def test_saved_history_uses_unique_display_columns(monkeypatch) -> None:
         )
     )
 
-    assert len(displayed) == 1
-    assert displayed[0].columns.is_unique
-    assert displayed[0].columns.tolist()[:3] == [
+    assert displayed.columns.is_unique
+    assert displayed.columns.tolist()[:3] == [
         "ID",
         "Runtime",
         "Metrics period (days)",
     ]
-    assert "Provider" in displayed[0].columns
-    assert displayed[0]["Runtime"].tolist() == ["manual"]
+    assert "Provider" in displayed.columns
+    assert displayed["Runtime"].tolist() == ["manual"]
 
 
 def test_saved_history_groups_models_by_estimation_second_and_numbers_groups(monkeypatch) -> None:
-    displayed: list[pd.DataFrame] = []
-    monkeypatch.setattr(app.st, "subheader", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(app.st, "dataframe", lambda frame, **_kwargs: displayed.append(frame))
-    monkeypatch.setattr(app.st, "selectbox", lambda label, options, **_kwargs: options[0])
-    monkeypatch.setattr(app.st, "pyplot", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(app.st, "number_input", lambda *_args, **kwargs: kwargs.get("value", 365))
-
     base_record = {
         "runtime_vendor": "azure",
         "eco_provider": "openai",
@@ -73,7 +58,7 @@ def test_saved_history_groups_models_by_estimation_second_and_numbers_groups(mon
         "impact_wcf_min": 0.1,
         "impact_wcf_max": 0.2,
     }
-    app._summarize_history(
+    history = app._prepare_history_summary(
         pd.DataFrame(
             [
                 {**base_record, "estimation_id": "estimation-1", "captured_at": "2026-10-19T00:00:00.100Z", "eco_model_name": "model-a"},
@@ -83,7 +68,6 @@ def test_saved_history_groups_models_by_estimation_second_and_numbers_groups(mon
         )
     )
 
-    history = displayed[0]
     assert history["ID"].tolist() == [1, 1, 2]
     assert dict(zip(history["Model"], history["ID"])) == {
         "model-a": 1,
@@ -209,7 +193,13 @@ def test_calculate_olympic_pool_equivalents_uses_2_5_million_litres_per_pool() -
     assert pools == {"minimum": 1.0, "maximum": 3.0, "midpoint": 2.0}
 
 
-def test_format_water_equivalent_switches_to_household_usage_below_two_pools() -> None:
+def test_format_water_equivalent_switches_to_cups_below_two_households() -> None:
+    assert app.format_water_equivalent(
+        {"minimum": 25_000.0, "maximum": 75_000.0, "midpoint": 75_000.0}
+    ) == ("Cups of water", "300,000", "Range: 100,000–300,000")
+
+
+def test_format_water_equivalent_switches_to_households_between_cups_and_pools() -> None:
     assert app.format_water_equivalent(
         {"minimum": 100_000.0, "maximum": 300_000.0, "midpoint": 200_000.0}
     ) == ("4-person households' annual water usage", "2", "Range: 1–3")
@@ -235,7 +225,7 @@ def test_format_whole_number_rounds_and_adds_thousands_separators() -> None:
     assert app._format_whole_number(None) == "Not available"
 
 
-def test_history_graph_displays_smartphone_equivalent_regardless_of_selected_metric(monkeypatch) -> None:
+def test_history_graph_displays_all_projected_equivalent_cards(monkeypatch) -> None:
     displayed_metrics: list[tuple[str, str, str | None]] = []
     captions: list[str] = []
     monkeypatch.setattr(app.st, "subheader", lambda *_args, **_kwargs: None)
@@ -282,7 +272,7 @@ def test_history_graph_displays_smartphone_equivalent_regardless_of_selected_met
     assert displayed_metrics == [
         ("Full laptop charges", "18,250", "Range: 12,167–24,333"),
         ("Pearson–Montréal one-way economy flights", "730", "Range: 365–1,095"),
-        ("4-person households' annual water usage", "18,250", "Range: 9,125–27,375"),
+        ("Olympic pools", "730", "Range: 365–1,095"),
         ("iPhones", "730", "Range: 365–1,095"),
     ]
     assert any("20 Wh" in caption for caption in captions)
